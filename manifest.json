@@ -1,14 +1,12 @@
 {
-  "name": "Ten Web",
-  "short_name": "Ten Web",
-  "start_url": "./",
-  "display": "standalone",
+  "name": "Ngộ Không - Đấu Trường Thiên Giới",
+  "short_name": "Ngộ Không",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
-    {
-      "src": "./icon.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    {"src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
   ]
 }
