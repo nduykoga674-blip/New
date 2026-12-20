@@ -1,12 +1,21 @@
 {
-  "name": "Ngộ Không - Đấu Trường Thiên Giới",
-  "short_name": "Ngộ Không",
+  "id": "./index.html",
+  "name": "Newgame",
+  "short_name": "Newgame",
+  "description": "Game hành động nhìn ngang: điều khiển kiếm sĩ bằng joystick, khám phá bản đồ, chặt cây và đánh quái.",
+  "lang": "vi",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#7fd13b",
+  "theme_color": "#7fd13b",
   "icons": [
-    {"src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }
