@@ -348,10 +348,13 @@
     const ROT = rotated();
     W = ROT ? window.innerHeight : window.innerWidth;
     H = ROT ? window.innerWidth : window.innerHeight;
-    canvas.width = Math.round(window.innerWidth * DPR);
-    canvas.height = Math.round(window.innerHeight * DPR);
-    lightCv.width = Math.round(canvas.width * LIGHT_SCALE);     // lớp ánh sáng ban đêm vẽ ở nửa độ phân giải cho nhẹ máy
-    lightCv.height = Math.round(canvas.height * LIGHT_SCALE);
+    const cw = Math.round(window.innerWidth * DPR), ch = Math.round(window.innerHeight * DPR);
+    // gán lại width/height sẽ xóa canvas và cấp phát lại bộ nhớ: chỉ làm khi kích thước thật sự đổi
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw; canvas.height = ch;
+      lightCv.width = Math.round(cw * LIGHT_SCALE);     // lớp ánh sáng ban đêm vẽ ở nửa độ phân giải cho nhẹ máy
+      lightCv.height = Math.round(ch * LIGHT_SCALE);
+    }
     Z = H / VIEW_H;
 
 
@@ -3905,7 +3908,8 @@
     g.addColorStop(0, 'rgba(255,110,20,' + (0.09 * day).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,140,30,0)');
     ctx.fillStyle = g; ctx.fillRect(0, H * 0.45, W, H * 0.55);
     ctx.strokeStyle = 'rgba(255,248,215,.8)'; ctx.lineWidth = Math.max(1.5, H * 0.005); ctx.lineCap = 'round';
-    for (let i = 0; i < 16; i++) {                                                              // làn hơi uốn lượn bay lên
+    const nHeat = LOWFX ? 8 : 16;
+    for (let i = 0; i < nHeat; i++) {                                                           // làn hơi uốn lượn bay lên
       const ph = (T * (0.16 + (i % 4) * 0.03) + i * 0.618) % 1, x = ((i * 0.381966) % 1) * W, y = H * (1.02 - ph * 0.55), L = H * 0.07;
       ctx.globalAlpha = 0.18 * day * Math.sin(ph * Math.PI);
       ctx.beginPath(); ctx.moveTo(x, y);
@@ -4168,10 +4172,11 @@ const MAP9_BLOCKS = [[1006,0],[1052,0],[1098,0],[1144,0],[1190,0],[1236,0],[1282
     if (curMap === 6 || curMap === 10) {                    // không khí rung nóng: chỉ vẽ phần nhìn thấy, dải ngang 6px lệch nhẹ theo sóng
       const th = curMap === 10 ? T : (typeof lavaT === 'number' ? lavaT : 0), amp = curMap === 10 ? 1.7 * (EQ.armor === 'armor_heat' || BUFF.cool > 0 ? 0.4 : 1) : 1;
       const x0 = Math.max(0, Math.floor(cam.x) - 2), x1 = Math.min(TILE_W, Math.ceil(cam.x + viewW) + 2), sw = x1 - x0;
-      const yA = Math.max(0, Math.floor(cam.y / 6) * 6), yB = Math.min(TILE_H, Math.ceil(cam.y + VIEW_H) + 6);
+      const SH = curMap === 10 ? (LOWFX ? 18 : 12) : 6;     // sa mạc: dải to hơn để ít lệnh vẽ hơn mỗi frame
+      const yA = Math.max(0, Math.floor(cam.y / SH) * SH), yB = Math.min(TILE_H, Math.ceil(cam.y + VIEW_H) + SH);
       ctx.drawImage(MAP_IMG, x0, yA, sw, yB - yA, x0, yA, sw, yB - yA);   // nền lót, che khe hở giữa các dải
-      for (let y = yA; y < yB; y += 6) {
-        const hh = Math.min(6, TILE_H - y);
+      for (let y = yA; y < yB; y += SH) {
+        const hh = Math.min(SH, TILE_H - y);
         const ox = (Math.sin(y * 0.05 + th * 2.6) * 0.9 + Math.sin(y * 0.13 - th * 1.7) * 0.5) * amp;
         ctx.drawImage(MAP_IMG, x0, y, sw, hh, x0 + ox, y, sw, hh);
       }
@@ -7606,6 +7611,24 @@ const MAP9_BLOCKS = [[1006,0],[1052,0],[1098,0],[1144,0],[1190,0],[1236,0],[1282
     }
     requestAnimationFrame(frame);
   }
+
+  // ---------- toàn màn hình ----------
+  // Trình duyệt không cho tự vào toàn màn hình khi tải trang, chỉ cho sau một thao tác của người chơi,
+  // nên game tự bật ở lần chạm / bấm phím đầu tiên. Phím F bật/tắt toàn màn hình.
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function goFullscreen() {
+    if (isFull()) return;
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) return;
+    try { const p = req.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
+  function toggleFullscreen() {
+    if (!isFull()) return goFullscreen();
+    const ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (ex) { try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  }
+  window.addEventListener('pointerdown', goFullscreen, { passive: true });
+  window.addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') toggleFullscreen(); else goFullscreen(); });
 
   // ---------- start screen ----------
   // The painted button sits at a fixed place in the picture, so the picture and the real
