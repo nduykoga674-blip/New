@@ -344,7 +344,7 @@
   }
 
   function layout() {
-    DPR = Math.min(window.devicePixelRatio || 1, 1.75) * resScale;
+    DPR = Math.min(window.devicePixelRatio || 1, 2) * resScale;   // trần 2 thay vì 1.75 để màn retina vẫn nét
     const ROT = rotated();
     W = ROT ? window.innerHeight : window.innerWidth;
     H = ROT ? window.innerWidth : window.innerHeight;
@@ -3401,10 +3401,9 @@
     }
     // mép trái đồng cỏ dẫn sang map thác nước; mép phải map thác nước dẫn về
     if (curMap === 0 && hero.wx <= 26) {
-      switchMap(3, WORLD_W - 110, clamp(hero.wy, 200, 800));
+      switchMap(3, 1520, clamp(hero.wy, 200, 800));   // vào đúng độ cao đã đi tới; x=1520 tránh cái ao nhỏ ở mép phải
     } else if (curMap === 3 && hero.wx >= WORLD_W - 26) {
-      let ry = hero.wy; if (ry > 400 && ry < 560) ry = 580;
-      switchMap(0, 110, clamp(ry, 160, 780));
+      switchMap(0, 110, clamp(hero.wy, 160, 780));    // ra lại đúng đường đã vào (cùng độ cao), không đổi sang đường khác
     }
     // lối đi bên trái làng <-> mép phải Băng Nguyên
     if (curMap === 1 && hero.wx <= 26 && hero.wy > 110 && hero.wy < 290) {
@@ -4084,7 +4083,7 @@
   function drawEdgeArrow() {
     drawVertArrow();
     // mũi tên ở mép map: đồng cỏ có lối sang trái (Thác Nước) và sang phải (Hang Rồng Lửa); map thác nước có lối về bên phải
-    const list = curMap === 0 ? [[-1, 34, 300], [1, WORLD_W - 34, 380]] : curMap === 3 ? [[1, WORLD_W - 34, 470]] : curMap === 1 ? [[-1, 34, 195], [1, WORLD_W - 34, 115]] : curMap === 9 ? [[-1, 34, 455]] : [];
+    const list = curMap === 0 ? [[-1, 34, 300], [1, WORLD_W - 34, 380]] : curMap === 3 ? [[1, WORLD_W - 34, 300]] : curMap === 1 ? [[-1, 34, 195], [1, WORLD_W - 34, 115]] : curMap === 9 ? [[-1, 34, 455]] : [];
     for (const [d, x, y] of list) {
       const b = Math.sin(T * 4) * 4;
       ctx.save();
@@ -7594,12 +7593,19 @@ const MAP9_BLOCKS = [[1006,0],[1052,0],[1098,0],[1144,0],[1190,0],[1236,0],[1282
       perfAcc += raw; perfN++;
       if (perfN >= 40) {
         const avg = perfAcc / perfN; perfAcc = 0; perfN = 0; perfWin++;
-        if (avg > 21 && resScale > 0.55) {
-          if (perfWin - perfUpAt <= 3) resCeil = Math.max(0.55, resScale * 0.9);   // vừa tăng lên đã tụt lại -> đặt trần
-          resScale = Math.max(0.55, resScale * 0.85); perfGood = 0;
-          LOWFX = true; layout();
+        // giảm tải: bật hiệu ứng nhẹ trước; độ phân giải chỉ hạ tới 0.85 để hình không bị mờ
+        if (avg > 21) {
+          LOWFX = true;
+          if (resScale > 0.85) {
+            if (perfWin - perfUpAt <= 3) resCeil = Math.max(0.85, resScale * 0.95);   // vừa tăng lên đã tụt lại -> đặt trần
+            resScale = Math.max(0.85, resScale * 0.92); layout();
+          }
+          perfGood = 0;
         } else if (avg < 17.6) {
-          if (++perfGood >= 8 && resScale < resCeil) { resScale = Math.min(resCeil, resScale * 1.1); perfGood = 0; perfUpAt = perfWin; layout(); }
+          if (++perfGood >= 8) {
+            if (LOWFX) { LOWFX = false; perfGood = 0; }                       // máy đã đỡ -> trả lại hiệu ứng đầy đủ
+            else if (resScale < resCeil) { resScale = Math.min(resCeil, resScale * 1.1); perfGood = 0; perfUpAt = perfWin; layout(); }
+          }
         } else perfGood = 0;
       }
     }
