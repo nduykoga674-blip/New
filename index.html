@@ -1210,7 +1210,7 @@
              deadT: 0, rt: 0, born: 0, moving: false, seed: rnd() * 6 };
   }
   function respawnSlime(m) {
-    m.wx = m.sx; m.wy = m.sy; m.hp = SLIME_HP * (m.elite ? 4 : 1); m.st = 'idle'; m.t = 1; m.tx = null;
+    m.wx = m.sx; m.wy = m.sy; m.maxHp = SLIME_HP * (m.elite ? 4 : 1) * (1 + 0.5 * nightLevel); m.hp = m.maxHp; m.st = 'idle';   // ban đêm slime trâu hơn m.t = 1; m.tx = null;
     m.kb = 0; m.flash = 0; m.atkCd = 0.5; m.deadT = 0; m.born = 0.6; m.hpShow = 0;
   }
   function resetSlimes() { for (const m of SLIMES) respawnSlime(m); }
@@ -1267,8 +1267,6 @@
     if (t.hp > 0) return [t.wx, t.wy - t.h / 8, t.w * 0.22, t.h / 8];
     return [-1e5, -1e5, 1, 1];   // cây đã bị chặt: không còn gốc, không còn vật cản
 
-    const im = IMG.stumpS, w = t.w * STUMP_W_S, h = w * im.height / im.width * t.sy;
-    return [t.wx + t.dx, t.wy - t.mb - h * 0.42, w * 0.58, h * 0.5];   // phủ cả rễ và phần thân gốc đang vẽ
   }
   function spawnLeaves(t, n) {
     n = Math.min(n, 160 - LEAVES.length);
@@ -2210,7 +2208,7 @@
       ctx.save();
       ctx.globalAlpha = Math.min(1, m.hpShow * 2);
       ctx.fillStyle = 'rgba(30,10,40,.75)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
-      ctx.fillStyle = '#ff5a6e'; ctx.fillRect(bx, by, bw * Math.max(0, m.hp) / (SLIME_HP * (m.elite ? 4 : 1)), 3);
+      ctx.fillStyle = '#ff5a6e'; ctx.fillRect(bx, by, bw * Math.max(0, m.hp) / (m.maxHp || SLIME_HP * (m.elite ? 4 : 1)), 3);
       ctx.restore();
     }
   }
@@ -3361,6 +3359,7 @@
     T += dt;
     if (gameStarted) { dayClock += dt; if (dayClock >= DAY_LEN) { dayClock = 0; nightTarget = 1 - nightTarget; } }
     updateNPCs(dt);
+    if (gameStarted && Math.floor(T * 2) !== Math.floor((T - dt) * 2)) checkAch();   // kiểm tra nhiệm vụ/thành tựu nửa giây một lần
     updateTalkState(dt);
     updateCombat(dt);
     modUpdate(dt);
@@ -5665,14 +5664,16 @@ const MAP9_BLOCKS = [[1006,0],[1052,0],[1098,0],[1144,0],[1190,0],[1236,0],[1282
   let irisFrom = null;
   function heroOnScreen() { return { x: clamp((hero.wx - cam.x) * Z, 0, W), y: clamp((hero.wy - HERO_H / 2 - cam.y) * Z, 0, H) }; }
   // hiệu ứng màn hình: ánh cam hoàng hôn, viền tối, thanh đen khi nói chuyện hoặc gặp boss, loé trắng khi hạ boss
+  let warmK = 0;
   function drawScreenFx() {
     const f = dayClock / DAY_LEN, late = clamp((f - 0.72) / 0.28, 0, 1);
     const onMap = gameStarted && curMap !== 2 && curMap !== 4;
     ctx.save(); setBaseTransform();
     if (onMap) {
       // hoàng hôn: ánh cam; bình minh (cuối đêm): ánh hồng
-      const warm = nightTarget === 1 ? 0.18 * late * nightLevel : 0.22 * late * (1 - nightLevel);
-      if (warm > 0.005) { ctx.globalAlpha = warm; ctx.fillStyle = nightTarget === 1 ? '#ff9a88' : '#ff7a2a'; ctx.fillRect(0, 0, W, H); }
+      const tgt = nightTarget === 1 ? 0.18 * late * nightLevel : 0.22 * late * (1 - nightLevel);
+      warmK += (tgt - warmK) * 0.04;   // tăng và giảm dần, không bật tắt đột ngột
+      if (warmK > 0.005) { ctx.globalAlpha = warmK; ctx.fillStyle = nightTarget === 1 ? '#ff9a88' : '#ff7a2a'; ctx.fillRect(0, 0, W, H); }
       // viền tối quanh màn hình
       const gr = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) * 0.6);
       gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
@@ -7148,8 +7149,10 @@ const MAP9_BLOCKS = [[1006,0],[1052,0],[1098,0],[1144,0],[1190,0],[1236,0],[1282
   // =================== nhiệm vụ / thành tựu ===================
   const questDone = q => statVal(q.k) >= q.g;
   const questClaimable = () => QUESTS.some(q => !QDONE[q.id] && questDone(q));
+  const QNOTE = {};   // nhiệm vụ đã báo hoàn thành (chỉ báo một lần)
   function checkAch() {
     for (const a of ACHS) if (!ADONE[a.id] && statVal(a.k) >= a.g) { ADONE[a.id] = 1; MX.tq.push({ text: 'Thành tựu: ' + a.name, t: 0 }); SFX.levelup(); }
+    for (const q of QUESTS) if (!QDONE[q.id] && !QNOTE[q.id] && questDone(q)) { QNOTE[q.id] = 1; MX.tq.push({ text: 'Nhiệm vụ xong: ' + q.name + ' (nhận thưởng trong sổ nhiệm vụ)', t: 0 }); SFX.levelup(); }
   }
   function claimQuest(q) {
     if (QDONE[q.id] || !questDone(q)) return;
